@@ -1,9 +1,12 @@
 import sqlite3
 import json
 import os
+from pathlib import Path
 
-# 数据库文件路径（如果不存在会自动创建）
-db_file = './database.db'
+# 数据库存放在 data 目录（与 db 模块目录分离）
+data_dir = Path(__file__).parent.parent / 'data'
+data_dir.mkdir(exist_ok=True)
+db_file = data_dir / 'database.db'
 
 # 如果数据库已存在，则删除旧的表（可选）
 # if os.path.exists(db_file):

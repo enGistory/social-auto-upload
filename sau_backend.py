@@ -124,7 +124,7 @@ def upload_save():
         # 保存文件
         file.save(filepath)
 
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             cursor = conn.cursor()
             cursor.execute('''
                                 INSERT INTO file_records (filename, filesize, file_path)
@@ -154,7 +154,7 @@ def upload_save():
 def get_all_files():
     try:
         # 使用 with 自动管理数据库连接
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row  # 允许通过列名访问结果
             cursor = conn.cursor()
 
@@ -194,7 +194,7 @@ def get_all_files():
 def getAccounts():
     """快速获取所有账号信息，不进行cookie验证"""
     try:
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute('''
@@ -223,7 +223,7 @@ def getAccounts():
 
 @app.route("/getValidAccounts",methods=['GET'])
 async def getValidAccounts():
-    with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+    with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
         cursor = conn.cursor()
         cursor.execute('''
         SELECT * FROM user_info''')
@@ -265,7 +265,7 @@ def delete_file():
 
     try:
         # 获取数据库连接
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -329,7 +329,7 @@ def delete_account():
 
     try:
         # 获取数据库连接
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -440,19 +440,35 @@ def postVideo():
     print("File List:", file_list)
     print("Account List:", account_list)
 
+    # 从数据库查询账号对应的 cookie 文件路径
+    account_cookie_files = []
+    for acc_name in account_list:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("SELECT filePath FROM user_info WHERE type = ? AND userName = ?", (type, acc_name))
+            row = cursor.fetchone()
+            if row:
+                account_cookie_files.append(row["filePath"])
+            else:
+                return jsonify({"code": 400, "msg": f"账号不存在: {acc_name}", "data": None}), 400
+
+    if not account_cookie_files:
+        return jsonify({"code": 400, "msg": "没有找到有效的账号", "data": None}), 400
+
     try:
         match type:
             case 1:
-                post_video_xhs(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_xhs(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                                    start_days)
             case 2:
-                post_video_tencent(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_tencent(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                                    start_days, is_draft)
             case 3:
-                post_video_DouYin(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_DouYin(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                           start_days, thumbnail_path, productLink, productTitle)
             case 4:
-                post_video_ks(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_ks(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                           start_days)
             case _:
                 return jsonify({"code": 400, "msg": f"不支持的平台类型: {type}", "data": None}), 400
@@ -484,7 +500,7 @@ def updateUserinfo():
     userName = data.get('userName')
     try:
         # 获取数据库连接
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
 
@@ -537,18 +553,30 @@ def postVideoBatch():
         # 打印获取到的数据（仅作为示例）
         print("File List:", file_list)
         print("Account List:", account_list)
+
+        # 从数据库查询账号对应的 cookie 文件路径
+        account_cookie_files = []
+        for acc_name in account_list:
+            with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
+                conn.row_factory = sqlite3.Row
+                cursor = conn.cursor()
+                cursor.execute("SELECT filePath FROM user_info WHERE type = ? AND userName = ?", (type, acc_name))
+                row = cursor.fetchone()
+                if row:
+                    account_cookie_files.append(row["filePath"])
+
         match type:
             case 1:
-                post_video_xhs(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_xhs(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                                start_days)
             case 2:
-                post_video_tencent(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_tencent(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                                    start_days, is_draft)
             case 3:
-                post_video_DouYin(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_DouYin(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                           start_days, productLink, productTitle)
             case 4:
-                post_video_ks(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
+                post_video_ks(title, file_list, tags, account_cookie_files, category, enableTimer, videos_per_day, daily_times,
                           start_days)
     # 返回响应给客户端
     return jsonify(
@@ -596,7 +624,7 @@ def upload_cookie():
             }), 400
 
         # 从数据库获取账号的文件路径
-        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        with sqlite3.connect(Path(BASE_DIR / "data" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute('SELECT filePath FROM user_info WHERE id = ?', (account_id,))

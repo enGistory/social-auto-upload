@@ -1,0 +1,49 @@
+# Social Auto Upload Docker Compose
+# 单容器运行 Flask API + MCP Server
+#
+# 使用方式:
+#   docker compose up -d
+#
+# 服务:
+#   - social-upload: Flask API (端口 5409) + MCP Server HTTP SSE (端口 8000)
+#
+# 数据持久化:
+#   - videoFile: 上传的视频文件
+#   - cookiesFile: 登录 Cookie
+#   - data: SQLite 数据库
+
+services:
+  # 单容器运行 Flask API + MCP Server
+  social-upload:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: social-upload
+    ports:
+      - "5409:5409"   # Flask API
+      - "8000:8000"   # MCP Server HTTP SSE
+    volumes:
+      - videoFile:/app/videoFile
+      - cookiesFile:/app/cookiesFile
+      - data:/app/data
+      - logs:/app/logs
+      # 配置文件（可自定义）
+      - ./conf.py:/app/conf.py:ro
+    environment:
+      - LOCAL_CHROME_HEADLESS=false
+      - DEBUG_MODE=false
+      - SOCIAL_UPLOAD_API_URL=http://localhost:5409
+      - MCP_PORT=8000
+      - DISPLAY=:99
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5409/getAccounts"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  videoFile:
+  cookiesFile:
+  data:
+  logs:

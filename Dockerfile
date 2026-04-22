@@ -1,63 +1,68 @@
-FROM node:22.21.1 AS builder
+# Social Auto Upload Dockerfile - 有头模式 (Xvfb)
+# 使用虚拟显示器支持有头浏览器登录
+
+# ── Stage 0: Frontend Builder ────────────────────────────────────────────────
+FROM node:22-slim AS frontend-builder
 
 WORKDIR /app
-
 RUN npm config set registry https://registry.npmmirror.com
 
-COPY sau_frontend .
-
+COPY sau_frontend/package*.json ./
 RUN npm install
 
+COPY sau_frontend .
 ENV NODE_ENV=production
-ENV PATH=/app/node_modules/.bin:$PATH
-
-#   替换前端中的地址
-RUN sed -i 's#\${baseUrl}##g' /app/src/views/AccountManagement.vue
-RUN sed -i "s#\${import\.meta\.env\.VITE_API_BASE_URL || 'http:\/\/localhost:5409'}##g" /app/src/api/material.js
-RUN sed -i 's#localhost:5409##g' /app/.env.production
-
+RUN sed -i 's#\${baseUrl}##g' /app/src/views/AccountManagement.vue 2>/dev/null || true
 RUN npm run build
 
+# ── Stage 1: Python Runtime + Xvfb ────────────────────────────────────────────
+FROM python:3.12-slim-bookworm
 
-FROM python:3.10.19
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ENV DISPLAY=:99
 
 WORKDIR /app
 
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
+# 安装系统依赖 + Xvfb 虚拟显示器
+RUN sed -i 's@http://deb.debian.org@http://mirrors.aliyun.com@g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    unzip \
+    xvfb \
+    libnss3 libnspr4 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 \
+    libatspi2.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+    libgbm1 libxkbcommon0 libasound2 libgl1 libglib2.0-0 \
+    libsm6 libxext6 libxrender1 libpango-1.0-0 libcairo2 libcups2 \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
-RUN apt-get update && apt-get install -y --no-install-recommends libnss3 \
-    libnspr4 \
-    libdbus-1-3 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libatspi2.0-0 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxfixes3 \
-    libxrandr2 \
-    libgbm1 \
-    libxkbcommon0 \
-    libasound2 && rm -rf /var/lib/apt/lists/*
-
-RUN pip config set global.index-url https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
-
-COPY requirements.txt requirements.txt
-
+# 安装 Python 依赖 - 使用缓存挂载
+COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-RUN playwright install chromium-headless-shell
+# 手动复制预下载的 Chrome Headless Shell
+# 文件来源: https://cdn.playwright.dev/builds/cft/145.0.7632.6/linux64/chrome-headless-shell-linux64.zip
+COPY chrome-headless-shell-linux64.zip /tmp/
+RUN unzip /tmp/chrome-headless-shell-linux64.zip -d ${PLAYWRIGHT_BROWSERS_PATH} \
+    && chmod +x ${PLAYWRIGHT_BROWSERS_PATH}/chrome-headless-shell-linux64/chrome-headless-shell \
+    && rm /tmp/chrome-headless-shell-linux64.zip
 
+# 复制应用代码
 COPY . .
 
-COPY --from=builder /app/dist/index.html /app
-COPY --from=builder /app/dist/assets /app/assets
-COPY --from=builder /app/dist/vite.svg /app/assets
+# 复制前端构建产物
+COPY --from=frontend-builder /app/dist/index.html /app/
+COPY --from=frontend-builder /app/dist/assets /app/assets/
 
-RUN cp conf.example.py conf.py
+# 初始化并配置 Docker 环境的 Chrome Headless Shell 路径
+RUN cp conf.example.py conf.py \
+    && sed -i 's|LOCAL_CHROME_PATH = ""|LOCAL_CHROME_PATH = "/opt/playwright/chrome-headless-shell-linux64/chrome-headless-shell"|' conf.py
+RUN mkdir -p /app/videoFile /app/cookiesFile /app/data /app/qrcodes /app/logs
 
-RUN mkdir -p /app/videoFile
-RUN mkdir -p /app/cookiesFile
+COPY mcp-server/start.sh /app/start.sh
+RUN chmod +x /app/start.sh
 
-EXPOSE 5409
+EXPOSE 5409 8000
 
-CMD ["python", "sau_backend.py"]
+CMD ["/app/start.sh"]

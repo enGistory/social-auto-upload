@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)",
+      "Bash(python3 -m py_compile db/db.py)",
+      "Bash(docker system df:*)",
+      "Bash(docker builder prune:*)",
+      "Bash(docker system:*)",
+      "Bash(docker network create:*)",
+      "Bash(curl -s http://localhost:8000/sse -o /dev/null -w \"%{http_code}\")",
+      "Bash(curl -s http://localhost:5409/getAccounts)",
+      "Bash(curl:*)",
+      "Bash(docker exec:*)",
+      "mcp__plugin_everything-claude-code_exa__web_search_exa",
+      "mcp__plugin_everything-claude-code_github__get_file_contents",
+      "mcp__plugin_everything-claude-code_exa__web_fetch_exa",
+      "Bash(npx skills:*)",
+      "Bash(docker network ls:*)",
+      "Bash(docker network:*)",
+      "Bash(timeout 15 cat /tmp/claude-1000/-mnt-e-AI-Project-social-auto-upload/0489eb13-d12e-48c6-9f7a-8664ff1a42a2/tasks/bfmf1d55z.output)",
+      "Bash(docker cp:*)",
+      "Bash(docker restart:*)",
+      "Bash(python3 -c \"import sys; sys.path.insert\\(0, '.'\\); exec\\(open\\('mcp-server/server_direct.py'\\).read\\(\\).split\\('def main'\\)[0]\\); print\\('Syntax OK'\\)\")",
+      "Bash(python3 -m py_compile mcp-server/server_direct.py)",
+      "Bash(xargs -I {} sh -c 'grep -l \"social.*upload\\\\|图文\\\\|upload.*file\" {} 2>/dev/null')"
+    ]
+  }
+}
